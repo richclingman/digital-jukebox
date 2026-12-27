@@ -11,22 +11,35 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "bump": "npm version patch"
+    "bump": "npm version patch",
+    "test": "npm run test:unit",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:live": "BASE_URL=https://jukebox.richclingman.com/jukebox playwright test",
+    "validate:youtube": "node scripts/validate-youtube-ids.mjs",
+    "validate:youtube:sample": "node scripts/validate-youtube-ids.mjs --genre country --year 1974 --limit 5 --dry-run",
+    "validate:youtube:missing": "node scripts/validate-youtube-ids.mjs --missing-only --full --dry-run",
+    "test:youtube-ids": "node --test tests/youtube-utility/validate-youtube-ids.test.mjs"
   },
   "devDependencies": {
     "@nuxt/content": "^2.7.2",
     "@nuxt/devtools": "latest",
     "@nuxt/scripts": "^0.6.4",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^18.17.3",
     "@vite-pwa/nuxt": "^0.1.0",
+    "@vitejs/plugin-vue": "^5.1.2",
+    "@vue/test-utils": "^2.4.6",
     "autoprefixer": "^10.4.19",
     "axios": "^1.7.2",
     "cheerio": "^1.0.0-rc.12",
+    "happy-dom": "^15.11.7",
     "nuxt": "^3.6.5",
     "postcss": "^8.4.39",
     "sass": "^1.63.3",
     "sass-loader": "^10.4.1",
-    "tailwindcss": "^3.4.6"
+    "tailwindcss": "^3.4.6",
+    "vitest": "^2.1.9"
   },
   "dependencies": {
     "@vueuse/components": "^10.1.2",

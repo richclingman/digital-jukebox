@@ -11,6 +11,12 @@
 .netlify
 dist
 
+# Test outputs
+test-results
+playwright-report
+blob-report
+playwright/.cache
+
 # Node dependencies
 node_modules
 

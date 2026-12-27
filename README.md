@@ -65,4 +65,67 @@ The initial files were commited in the repo and then modified as needed.
 
 * [Jukebox Png](https://pngtree.com/freepng/jukebox_8676230.html)
 
+## Development
+
+```bash
+npm install
+npm run dev
+```
+
+The touchscreen player is served at `/jukebox`. A production static build is created with:
+
+```bash
+npx nuxt generate
+```
+
+Netlify publishes `.output/public` using `netlify.toml`.
+
+## Tests
+
+Unit tests use Vitest and Vue Test Utils:
+
+```bash
+npm run test:unit
+```
+
+Playwright end-to-end tests use a 1920×1080 touch viewport. Local runs generate a static build with a stubbed YouTube player and serve `.output/public`:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+To run the same suite against the live site after deploy:
+
+```bash
+BASE_URL=https://jukebox.richclingman.com/jukebox npm run test:e2e
+```
+
+## YouTube ID validation
+
+Some catalog entries have missing or unplayable YouTube IDs. The app keeps those songs in the list and labels them **Not currently available**.
+
+Check ID formats and, optionally, YouTube's public oEmbed endpoint:
+
+```bash
+# Format-only scan of the full catalog
+npm run validate:youtube:missing
+
+# Small network sample
+npm run validate:youtube:sample
+
+# Filtered or full oEmbed checks
+npm run validate:youtube -- --genre rnb --year 1985 --limit 10 --dry-run
+npm run validate:youtube -- --full --out static/data/unavailableYoutubeIds.json
+```
+
+The validator supports `--genre`, `--year`, `--limit`, `--concurrency`, `--delay-ms`, `--missing-only`, `--dry-run`, and `--full`. Results written to `static/data/unavailableYoutubeIds.json` are read by the jukebox so matching songs show as unavailable.
+
+The optional utility tests are excluded from the default unit-test run:
+
+```bash
+npm run test:youtube-ids
+```
+
+
 

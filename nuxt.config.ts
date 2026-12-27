@@ -33,7 +33,22 @@ export default defineNuxtConfig({
     //         type: "module",
     //     }
     // },
-    devtools: {enabled: true},
+    devtools: { enabled: process.env.NODE_ENV === 'development' },
+
+    runtimeConfig: {
+        public: {
+            stubYoutubePlayer: process.env.NUXT_PUBLIC_STUB_YOUTUBE_PLAYER === '1',
+        },
+    },
+
+    // Keep static generate output stable locally and on Netlify.
+    // Netlify's Nitro preset otherwise writes `nuxt generate` to `dist/`.
+    nitro: {
+        output: {
+            dir: '.output',
+            publicDir: '.output/public',
+        },
+    },
 
     // @ts-ignore
     css: [

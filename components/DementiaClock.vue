@@ -1,50 +1,50 @@
-<script setup lang="ts">
+<script setup>
+import { onMounted, onUnmounted, ref } from 'vue';
+import { getClockSnapshot, millisecondsUntilNextMinute } from '~/utils/clock';
+
 defineProps(['location', 'city', 'state']);
 
-const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const snapshot = getClockSnapshot();
+const dayOfWeek = ref(snapshot.dayOfWeek);
+const partOfDay = ref(snapshot.partOfDay);
+const time = ref(snapshot.time);
+const date = ref(snapshot.date);
 
-const dayOfWeek = ref("");
-const partOfDay = ref("");
-const time = ref("");
-const date = ref("");
+let minuteTimeoutId = null;
+let minuteIntervalId = null;
 
-// TODO: get these values once every minute. adjust timer to trigger at next minute change (60 - now.getSeconds())
-
-const now = new Date();
-const hour = now.getHours();
-const amPm = hour > 11 ? "PM" : "AM";
-const hour12 = hour > 12 ? hour - 12 : hour;
-const minutes = ('0' + now.getMinutes()).slice(-2);
-time.value = `${hour12}:${minutes} ${amPm}`;
-
-date.value = new Intl.DateTimeFormat('en-US', {month: 'long', day: 'numeric', 'year': 'numeric'}).format(now);
-console.log('df', date.value)
-
-const getPartOfDay = (hour:number) : string => {
-  if (hour > 21 || hour < 6) {
-    return 'Night';
-  }
-  if (hour < 12) {
-    return 'Morning';
-  }
-  if (hour < 18) {
-    return 'Afternoon';
-  }
-
-  return "Evening";
+function updateClock() {
+  const next = getClockSnapshot();
+  dayOfWeek.value = next.dayOfWeek;
+  partOfDay.value = next.partOfDay;
+  time.value = next.time;
+  date.value = next.date;
 }
 
-dayOfWeek.value = days[now.getDay()];
-partOfDay.value = getPartOfDay(hour);
+onMounted(() => {
+  updateClock();
+  minuteTimeoutId = setTimeout(() => {
+    updateClock();
+    minuteIntervalId = setInterval(updateClock, 60_000);
+  }, millisecondsUntilNextMinute());
+});
 
+onUnmounted(() => {
+  if (minuteTimeoutId) {
+    clearTimeout(minuteTimeoutId);
+  }
+  if (minuteIntervalId) {
+    clearInterval(minuteIntervalId);
+  }
+});
 </script>
 
 <template>
-  <div class="clock">
-    <div class="text-5xl">{{ dayOfWeek}}</div>
-    <div class="text-3xl">{{partOfDay}}</div>
-    <div class="text-5xl pt-3">{{time}}</div>
-    <div class="text-3xl">{{date}}</div>
+  <div class="clock" data-testid="dementia-clock">
+    <div class="text-5xl">{{ dayOfWeek }}</div>
+    <div class="text-3xl">{{ partOfDay }}</div>
+    <div class="text-5xl pt-3" data-testid="clock-time">{{ time }}</div>
+    <div class="text-3xl">{{ date }}</div>
 
     <div class="text-xl pt-3">{{ location }}</div>
     <div class="text-xl">{{ city }}, {{ state }}</div>
