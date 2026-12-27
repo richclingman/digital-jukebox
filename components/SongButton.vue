@@ -1,18 +1,31 @@
-<script setup lang="ts">
-defineProps(['song', 'selected', 'noPlay', 'genre', 'year']);
+<script setup>
+import { UNAVAILABLE_SONG_LABEL } from '~/utils/youtube';
 
+defineProps(['song', 'selected', 'noPlay', 'genre', 'year', 'index', 'unavailable']);
+defineEmits(['select']);
 </script>
 
 <template>
-
-  <div v-if="song.title" class="song" :class="{selected: selected, 'no-play': noPlay}"
-       @click="$emit('click', song.rank - 1)">
-
+  <div
+    v-if="song.title"
+    class="song"
+    :class="{ selected: selected, 'no-play': noPlay, unavailable: unavailable }"
+    :data-testid="noPlay ? 'now-playing-song' : 'song-button'"
+    :data-song-index="index"
+    :data-song-title="song.title"
+    :data-song-rank="song.rank"
+    :data-unavailable="unavailable ? 'true' : 'false'"
+    @click="!noPlay && $emit('select', index)"
+  >
     <div class="background"></div>
 
     <div class="foreground">
-      <div v-if="!noPlay" class="song-button">
+      <div v-if="!noPlay && !unavailable" class="song-button">
         <div>PLAY</div>
+      </div>
+
+      <div v-if="!noPlay && unavailable" class="unavailable-badge" data-testid="unavailable-label">
+        {{ UNAVAILABLE_SONG_LABEL }}
       </div>
 
       <div v-if="noPlay" class="songTitle ml-6 truncate leading-3">{{ year }}: {{ genre }}</div>
@@ -63,6 +76,25 @@ $left-bar-color: burlywood
       color: antiquewhite
       @apply font-bold
 
+  .unavailable-badge
+    min-height: 46px
+    margin: 0 8px 4px 8px
+    padding: 6px 8px
+    color: #fff
+    background: #8b0000
+    border-radius: 6px
+    font-weight: bold
+    font-size: 1.15em
+    line-height: 1.15em
+    text-align: center
+
+  &.unavailable
+    .songTitle, .songArtist
+      color: #5a1a1a
+
+    .background
+      filter: grayscale(0.7)
+      opacity: 0.85
 
   &.selected
     background-color: $box-selected-background-color
@@ -74,6 +106,10 @@ $left-bar-color: burlywood
 
       .songTitle, .songArtist
         color: white
+
+      .unavailable-badge
+        color: #fff
+        background: #5a0000
 
       .song-button
         background: url(/controls/UIbottonsKit.png) -492px -138px
@@ -92,5 +128,4 @@ $left-bar-color: burlywood
     .foreground
       top: -17px
       left: 7px
-
 </style>

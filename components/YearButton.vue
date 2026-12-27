@@ -4,6 +4,7 @@ defineProps(['year', 'selected', 'isValid']);
 
 <template>
   <button class="year" :class="{selected: selected}"
+          :data-testid="`year-${year}`"
           @click="$emit('click')"
           :disabled="!isValid">{{ year }}
   </button>

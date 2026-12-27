@@ -33,7 +33,13 @@ export default defineNuxtConfig({
     //         type: "module",
     //     }
     // },
-    devtools: {enabled: true},
+    devtools: { enabled: process.env.NODE_ENV === 'development' },
+
+    runtimeConfig: {
+        public: {
+            stubYoutubePlayer: process.env.NUXT_PUBLIC_STUB_YOUTUBE_PLAYER === '1',
+        },
+    },
 
     // @ts-ignore
     css: [

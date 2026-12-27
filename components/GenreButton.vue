@@ -4,6 +4,7 @@ defineProps(['genre', 'selected']);
 
 <template>
   <button class="genre" :class="{selected: selected}"
+          :data-testid="`genre-${genre.key}`"
           @click="$emit('click')">{{ genre.name }}
   </button>
 </template>

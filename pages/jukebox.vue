@@ -1,188 +1,118 @@
 <script setup>
-
-import songList from '/static/data/songList.json'
-
-const startupSettings = {
-  genreIndex: 1,
-  decade: 1970,
-  year: 1974,
-
-  location: 'NorthPark Assisted Living',
-  city: 'Ozark',
-  state: 'Missouri',
-}
-
-const emptySong = {
-  ytVideoId: "",
-}
-
-// const response = await useFetch('/data/songList.json')
-// console.log('response', toRaw(response));
-
-// import {readFileSync} from "node:fs";
-//
-// const songListJson = readFileSync('~/assets/songList.json');
-// const songList = JSON.parse(songListJson.toString());
-// console.log('songListBuffer', songListBuffer);
-
-// const songList = songListBuffer.toString();
-// console.log('songList keys', Object.keys(songListBuffer.value));
-// console.log('songList', songList);
+import { computed, onMounted, ref } from 'vue';
+import songList from '/static/data/songList.json';
+import unavailableCatalog from '/static/data/unavailableYoutubeIds.json';
+import {
+  DECADES,
+  GENRES,
+  STARTUP_SETTINGS,
+  applyDecadeChange,
+  applyGenreChange,
+  applySongSelection,
+  applyYearChange,
+  createInitialJukeboxState,
+  playingIndexInCurrentList,
+} from '~/utils/jukebox';
+import {
+  collectUnavailableIds,
+  isSongUnavailable,
+  songUnavailableKey,
+} from '~/utils/youtube';
 
 definePageMeta({
-  layout: 'clean'
-})
-
-const genres = ref([
-  {name: 'Top 100', key: 'top-100-songs'},
-  {name: 'Country', key: 'country'},
-  {name: 'Rock & Roll', key: 'rock'},
-  {name: 'R & B', key: 'rnb'},
-]);
-const selectedGenre = ref({});
-const selectedDecade = ref(0);
-const selectedYear = ref(0);
-const selectedSongIndex = ref(-1);
-const selectedSong = ref({});
-
-const validDecades = ref([]);
-const validYears = ref([]);
-
-const decades = ref([1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]);
-const years = ref([]);
-
-const songs = ref([]);
-const playlists = computed(() => {
-  console.log('computed playlists  selectedSong', selectedSong.value);
-
-  const songInfo = {
-    song: Object.assign({}, selectedSong.value),
-    genre: selectedGenre.value.name,
-    year: selectedYear.value,
-  }
-
-  // // TODO: don't clear array so we can build a playlist
-  const playlist = [];
-  playlist.push(songInfo);
-
-  console.log('computed playList', playlist);
-  return playlist;
+  layout: 'clean',
 });
 
+const runtimeConfig = useRuntimeConfig();
+const stubPlayer = computed(() => Boolean(runtimeConfig.public.stubYoutubePlayer));
+
+const genres = GENRES;
+const decades = DECADES;
+const unavailableIds = new Set(collectUnavailableIds(unavailableCatalog));
+const runtimeUnavailableKeys = ref(new Set());
+
+const state = ref(createInitialJukeboxState(songList, STARTUP_SETTINGS));
+const clientReady = ref(false);
+
+onMounted(() => {
+  clientReady.value = true;
+});
+
+const selectedGenre = computed(() => state.value.selectedGenre);
+const selectedDecade = computed(() => state.value.selectedDecade);
+const selectedYear = computed(() => state.value.selectedYear);
+const validDecades = computed(() => state.value.validDecades);
+const validYears = computed(() => state.value.validYears);
+const years = computed(() => state.value.years);
+const songs = computed(() => state.value.songs);
+const playing = computed(() => state.value.playing);
+const selectedSongIndex = computed(() => playingIndexInCurrentList(state.value));
+const playingSong = computed(() => playing.value?.song || {});
+
+function songContext(song, index, genreKey = selectedGenre.value.key, year = selectedYear.value) {
+  return {
+    genreKey,
+    year,
+    index,
+    song,
+  };
+}
+
+function unavailableFor(song, context) {
+  return isSongUnavailable(song, {
+    unavailableIds,
+    runtimeUnavailableKeys: runtimeUnavailableKeys.value,
+    context,
+  });
+}
+
+const playingUnavailable = computed(() => {
+  if (!playing.value) {
+    return false;
+  }
+  return unavailableFor(playing.value.song, {
+    genreKey: playing.value.genreKey,
+    year: playing.value.year,
+  });
+});
+
+const isDecadeValid = (decade) => validDecades.value.includes(decade);
+const isYearValid = (year) => validYears.value.includes(year);
+
 const changeGenre = (genre) => {
-  try {
-    if (selectedGenre.value === genre) {
-      return;
-    }
-
-    selectedSongIndex.value = -1;
-    selectedSong.value = emptySong;
-
-    selectedGenre.value = genre;
-    const selectedGenreKey = selectedGenre.value.key;
-    const songListDecades = songList[selectedGenreKey];
-    validDecades.value = Object.keys(songListDecades).map(d => parseInt(d));
-
-    changeDecade(selectedDecade.value);
-  } catch (error) {
-    console.error('ERROR:', error);
-  }
-}
-
-const isDecadeValid = (decade) => {
-  try {
-    const valid = validDecades.value.includes(decade);
-    return valid;
-  } catch (error) {
-    console.error('ERROR:', error);
-  }
-}
+  state.value = applyGenreChange(songList, state.value, genre);
+};
 
 const changeDecade = (decade) => {
-  try {
-    if (selectedDecade.value === decade) {
-      return;
-    }
-
-    selectedSongIndex.value = -1;
-    selectedSong.value = emptySong;
-
-    if (!isDecadeValid(decade)) {
-      decade = validDecades.value[0];
-    }
-
-    selectedDecade.value = decade;
-
-    const selectedGenreKey = selectedGenre.value.key;
-    const songListYears = songList[selectedGenreKey][selectedDecade.value];
-    validYears.value = Object.keys(songListYears).map(d => parseInt(d));
-    years.value = [];
-
-    // TODO: use date.year instead of 2024
-    for (let year = decade; year < 10 + decade; year++) {
-      years.value.push(year);
-    }
-
-    if (!years.value.includes(selectedYear.value)) {
-      selectedYear.value = years.value[0];
-    }
-
-    changeYear(selectedYear.value);
-  } catch (error) {
-    console.error('ERROR:', error);
-  }
-}
-
-const isYearValid = (year) => {
-  try {
-    const valid = validYears.value.includes(year);
-    return valid;
-  } catch (error) {
-    console.error('ERROR:', error);
-  }
-}
+  state.value = applyDecadeChange(songList, state.value, decade);
+};
 
 const changeYear = (year) => {
-  if (selectedYear.value === year) {
-    return;
-  }
-
-  selectedSongIndex.value = -1;
-  selectedSong.value = emptySong;
-
-  if (!isYearValid(year)) {
-    year = validYears.value[0];
-  }
-
-  selectedYear.value = year;
-
-  showSongs();
-}
-
-const showSongs = () => {
-  songs.value = songList[selectedGenre.value.key][selectedDecade.value][selectedYear.value]
-  console.log('songs', songs.value)
-}
+  state.value = applyYearChange(songList, state.value, year);
+};
 
 const selectSong = (songIndex) => {
-  console.log('selectSong', songIndex);
-  selectedSongIndex.value = songIndex;
-  selectedSong.value = songs.value[songIndex];
-}
+  state.value = applySongSelection(state.value, songIndex);
+};
 
-
-// ===================== STARTUP ====================
-
-const startupGenre = genres.value[startupSettings.genreIndex];
-
-changeGenre(startupGenre);
-changeDecade(startupSettings.decade);
-changeYear(startupSettings.year);
-
+const handlePlaybackError = () => {
+  if (!playing.value) {
+    return;
+  }
+  const next = new Set(runtimeUnavailableKeys.value);
+  next.add(songUnavailableKey(playing.value.song, {
+    genreKey: playing.value.genreKey,
+    year: playing.value.year,
+  }));
+  if (playing.value.song?.ytVideoId) {
+    next.add(playing.value.song.ytVideoId);
+  }
+  runtimeUnavailableKeys.value = next;
+};
 </script>
 
 <template>
-  <div class="jukebox">
+  <div class="jukebox" :data-ready="clientReady ? 'true' : 'false'">
     <div class="left-bar">
       <img src="/img/jukebox_8676230.png" alt="Image of jukebox"/>
       <div class="brand">
@@ -190,11 +120,9 @@ changeYear(startupSettings.year);
         <br>
         Digital Jukebox
       </div>
-
     </div>
 
     <div class="main">
-
       <Instruction number="1">Select a Genre</Instruction>
 
       <GenreList :genres="genres" :selectedGenre="selectedGenre"
@@ -212,22 +140,40 @@ changeYear(startupSettings.year);
 
       <Instruction number="4">Choose a Song</Instruction>
 
-      <div class="songs">
-        <SongButton v-for="(song, index) in songs" :song="song" :selected="selectedSongIndex === index"
-                    @click="selectSong(index)"/>
+      <div class="songs" data-testid="song-list">
+        <SongButton
+          v-for="(song, index) in songs"
+          :key="`${selectedGenre.key}-${selectedYear}-${index}-${song.title}`"
+          :song="song"
+          :index="index"
+          :selected="selectedSongIndex === index"
+          :unavailable="unavailableFor(song, songContext(song, index))"
+          @select="selectSong"
+        />
       </div>
     </div>
 
     <div class="right-bar">
-      <DementiaClock :location="startupSettings.location"
-                     :city="startupSettings.city"
-                     :state="startupSettings.state"/>
+      <DementiaClock :location="STARTUP_SETTINGS.location"
+                     :city="STARTUP_SETTINGS.city"
+                     :state="STARTUP_SETTINGS.state"/>
 
-      <Player :genre="selectedGenre.name" :year="selectedYear" :song="selectedSong"/>
+      <Player
+        :genre="playing?.genreName || selectedGenre.name"
+        :year="playing?.year || selectedYear"
+        :song="playingSong"
+        :unavailable="playingUnavailable"
+        :stub-player="stubPlayer"
+        @playback-error="handlePlaybackError"
+      />
 
-      <Playlist :playlist="playlists" :song="selectedSong"/>
+      <Playlist
+        :song="playingSong"
+        :genre="playing?.genreName"
+        :year="playing?.year"
+        :unavailable="playingUnavailable"
+      />
     </div>
-
   </div>
 </template>
 
@@ -259,50 +205,11 @@ $left-bar-color: burlywood
       font-size: 20px
       margin-bottom: 15px
 
-    .selected-values
-      margin: 20px
-      border: 2px solid green
-      border-radius: 10px
-
-      div
-        font-size: 1.2em
-        text-align: center
-        font-weight: bold
-
-    .genre
-      width: 100%
-      height: 50px
-      background-color: $box-background-color
-      border: 1px solid $box-border-color
-      box-sizing: border-box
-      text-align: center
-      vert-align: middle
-      font-weight: bold
-      font-size: 1.5em
-      padding: 0
-
-      &.selected
-        background-color: $box-selected-background-color
-
   .main
     width: 100%
     display: flex
     flex-direction: column
     height: 100vh
-
-
-    .years
-      margin-bottom: 20px
-      flex: 0 0 auto
-
-      button
-        height: 50px
-        width: 75px
-        background-color: $box-background-color
-        border: 1px solid $box-border-color
-
-        &.selected
-          background-color: $box-selected-background-color
 
     .songs
       border-top: 4px solid dodgerblue
@@ -313,6 +220,4 @@ $left-bar-color: burlywood
       align-content: stretch
       flex-direction: row
       flex-wrap: wrap
-
-
 </style>

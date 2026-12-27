@@ -6,7 +6,7 @@ defineProps(['genres', 'selectedGenre']);
   <div class="genres">
     <GenreButton v-for="genre in genres"
                   @click="$emit('changeGenre', genre)"
-                  :genre="genre" :selected="selectedGenre === genre" />
+                  :genre="genre" :selected="selectedGenre?.key === genre.key" />
     <div class="takeup"></div>
   </div>
 </template>
