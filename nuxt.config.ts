@@ -48,6 +48,10 @@ export default defineNuxtConfig({
             dir: '.output',
             publicDir: '.output/public',
         },
+        prerender: {
+            crawlLinks: true,
+            routes: ['/', '/jukebox', '/about'],
+        },
     },
 
     // @ts-ignore
@@ -71,6 +75,22 @@ export default defineNuxtConfig({
                 }
             }
         }
+    },
+
+    app: {
+        head: {
+            title: 'Digital Jukebox',
+            meta: [
+                {
+                    name: 'viewport',
+                    content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no',
+                },
+            ],
+        },
+    },
+
+    routeRules: {
+        '/': { redirect: '/jukebox' },
     },
 
     compatibilityDate: "2024-07-19",

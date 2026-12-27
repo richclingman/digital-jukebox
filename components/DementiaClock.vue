@@ -45,13 +45,13 @@ onUnmounted(() => {
 
 <template>
   <div class="clock" data-testid="dementia-clock" :data-clock-ready="clockReady ? 'true' : 'false'">
-    <div class="text-5xl">{{ dayOfWeek || '\u00a0' }}</div>
-    <div class="text-3xl">{{ partOfDay || '\u00a0' }}</div>
-    <div class="text-5xl pt-3" data-testid="clock-time">{{ time || '\u00a0' }}</div>
-    <div class="text-3xl">{{ date || '\u00a0' }}</div>
+    <div class="text-4xl">{{ dayOfWeek || '\u00a0' }}</div>
+    <div class="text-2xl">{{ partOfDay || '\u00a0' }}</div>
+    <div class="text-4xl pt-2" data-testid="clock-time">{{ time || '\u00a0' }}</div>
+    <div class="text-2xl">{{ date || '\u00a0' }}</div>
 
-    <div class="text-xl pt-3">{{ location }}</div>
-    <div class="text-xl">{{ city }}, {{ state }}</div>
+    <div class="text-lg pt-2">{{ location }}</div>
+    <div class="text-lg">{{ city }}, {{ state }}</div>
   </div>
 </template>
 
@@ -64,11 +64,14 @@ $left-bar-color: burlywood
 
 .clock
   border: 5px solid $box-border-color
-  height: 270px
+  min-height: 250px
+  height: auto
+  padding: 8px 6px 10px
+  overflow: hidden
   text-align: center
   font-weight: bold
-  font-size: 1.2em
-  line-height: 1.5em
+  font-size: 1.1em
+  line-height: 1.25em
 
   .time
     font-size: 3em

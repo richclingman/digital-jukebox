@@ -127,4 +127,42 @@ test.describe('digital jukebox', () => {
     await expect(page.getByTestId('playback-status')).toHaveText('Not currently available');
     await expect(page.getByTestId('player-unavailable')).toHaveText('Not currently available');
   });
+
+  test('uses large semantic controls, song paging, and external playback buttons', async ({ page }) => {
+    await openJukebox(page);
+
+    const genre = page.getByTestId('genre-country');
+    const decade = page.getByTestId('decade-1970');
+    const year = page.getByTestId('year-1974');
+    for (const control of [genre, decade, year]) {
+      const box = await control.boundingBox();
+      expect(box?.height || 0).toBeGreaterThanOrEqual(68);
+    }
+
+    const song = page.getByTestId('song-button').first();
+    await expect(song).toHaveJSProperty('tagName', 'BUTTON');
+    await expect(song).toHaveAttribute('aria-pressed', 'false');
+
+    await expect(page.getByTestId('song-page-down')).toBeEnabled();
+    await page.getByTestId('song-page-down').click();
+    await expect.poll(async () => page.getByTestId('song-list').evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+
+    await page.getByTestId('song-page-up').click();
+    await expect.poll(async () => page.getByTestId('song-list').evaluate((el) => el.scrollTop)).toBeLessThan(20);
+
+    await song.click();
+    await expect(song).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('playback-controls')).toBeVisible();
+    await expect(page.getByTestId('volume-readout')).toContainText('Volume');
+    await expect(page.getByTestId('control-play-pause')).toHaveText(/Pause|Play/);
+
+    await page.getByTestId('control-play-pause').click();
+    await expect(page.getByTestId('playback-status')).toHaveText(/Paused|Now playing/);
+    await page.getByTestId('control-stop').click();
+    await expect(page.getByTestId('playback-status')).toHaveText('Stopped');
+    await page.getByTestId('control-volume-down').click();
+    await expect(page.getByTestId('volume-readout')).toHaveText('Volume 70%');
+    await page.getByTestId('control-volume-up').click();
+    await expect(page.getByTestId('volume-readout')).toHaveText('Volume 80%');
+  });
 });

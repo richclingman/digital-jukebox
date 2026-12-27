@@ -20,6 +20,7 @@ $left-bar-color: burlywood
 .decades
   display: flex
   justify-content: space-between
-  align-items: flex-start
+  align-items: stretch
+  padding: 6px 8px 0
 
 </style>

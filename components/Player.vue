@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import PlaybackControls from '~/components/PlaybackControls.vue';
 import { UNAVAILABLE_SONG_LABEL, isValidYoutubeIdFormat } from '~/utils/youtube';
 import {
   DEFAULT_VOLUME,
@@ -71,6 +72,25 @@ const statusLabel = computed(() => {
     return 'Loading song…';
   }
   return 'Ready to play';
+});
+
+const controlStatusText = computed(() => {
+  if (!canPlay.value) {
+    return hasSong.value ? UNAVAILABLE_SONG_LABEL : 'Choose a song';
+  }
+  if (playerState.value === 'playing' || playerState.value === 'buffering') {
+    return 'Playing';
+  }
+  if (playerState.value === 'paused') {
+    return 'Paused';
+  }
+  if (playerState.value === 'stopped') {
+    return 'Stopped';
+  }
+  if (playerState.value === 'ended') {
+    return 'Finished';
+  }
+  return statusLabel.value;
 });
 
 const statusKind = computed(() => {
@@ -330,6 +350,18 @@ defineExpose({
       <span v-if="song.artist"> — {{ song.artist }}</span>
     </div>
 
+    <PlaybackControls
+      :disabled="!canPlay"
+      :playing="playerState === 'playing' || playerState === 'buffering'"
+      :paused="playerState === 'paused' || playerState === 'stopped' || playerState === 'ended'"
+      :volume="volume"
+      :status-text="controlStatusText"
+      @toggle="togglePlayback"
+      @stop="stopPlayback"
+      @volume-down="changeVolume(-10)"
+      @volume-up="changeVolume(10)"
+    />
+
     <div v-if="canPlay && stubPlayer" class="stub-player" data-testid="stub-player">
       Playing {{ song.title }}
     </div>
@@ -424,6 +456,16 @@ defineExpose({
   border: 4px solid #333
   border-radius: 10px
   overflow: hidden
+
+  :deep(iframe)
+    pointer-events: none !important
+
+.video-shell::after
+  content: ''
+  position: absolute
+  inset: 0
+  z-index: 3
+  background: transparent
 
 .player-cover
   position: absolute

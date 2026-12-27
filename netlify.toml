@@ -5,3 +5,8 @@
 [build.environment]
   NODE_VERSION = "18"
   NUXT_TELEMETRY_DISABLED = "1"
+
+[[redirects]]
+  from = "/"
+  to = "/jukebox"
+  status = 302

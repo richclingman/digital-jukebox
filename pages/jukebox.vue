@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import songList from '/static/data/songList.json';
 import unavailableCatalog from '/static/data/unavailableYoutubeIds.json';
+import { useKioskMode } from '~/composables/useKioskMode';
 import {
   DECADES,
   GENRES,
@@ -13,6 +14,7 @@ import {
   createInitialJukeboxState,
   playingIndexInCurrentList,
 } from '~/utils/jukebox';
+import { canPage, pageScrollOffset } from '~/utils/paging';
 import {
   collectUnavailableIds,
   isSongUnavailable,
@@ -35,10 +37,10 @@ const state = ref(createInitialJukeboxState(songList, STARTUP_SETTINGS));
 const clientReady = ref(false);
 const playerRef = ref(null);
 const playNonce = ref(0);
-
-onMounted(() => {
-  clientReady.value = true;
-});
+const songListRef = ref(null);
+const playbackActive = ref(false);
+const canScrollUp = ref(false);
+const canScrollDown = ref(false);
 
 const selectedGenre = computed(() => state.value.selectedGenre);
 const selectedDecade = computed(() => state.value.selectedDecade);
@@ -81,6 +83,44 @@ const playingUnavailable = computed(() => {
 const isDecadeValid = (decade) => validDecades.value.includes(decade);
 const isYearValid = (year) => validYears.value.includes(year);
 
+function updatePagingState() {
+  const el = songListRef.value;
+  if (!el) {
+    canScrollUp.value = false;
+    canScrollDown.value = false;
+    return;
+  }
+  canScrollUp.value = canPage({
+    scrollTop: el.scrollTop,
+    clientHeight: el.clientHeight,
+    scrollHeight: el.scrollHeight,
+    direction: 'up',
+  });
+  canScrollDown.value = canPage({
+    scrollTop: el.scrollTop,
+    clientHeight: el.clientHeight,
+    scrollHeight: el.scrollHeight,
+    direction: 'down',
+  });
+}
+
+function pageSongs(direction) {
+  const el = songListRef.value;
+  if (!el) {
+    return;
+  }
+  el.scrollTo({
+    top: pageScrollOffset({
+      scrollTop: el.scrollTop,
+      clientHeight: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+      direction,
+    }),
+    behavior: 'smooth',
+  });
+  window.setTimeout(updatePagingState, 250);
+}
+
 const changeGenre = (genre) => {
   state.value = applyGenreChange(songList, state.value, genre);
 };
@@ -113,6 +153,40 @@ const handlePlaybackError = () => {
   }
   runtimeUnavailableKeys.value = next;
 };
+
+function handlePlaybackState(payload) {
+  playbackActive.value = Boolean(payload?.playing);
+}
+
+function resetIdleJukebox() {
+  playerRef.value?.stopPlayback?.();
+  playbackActive.value = false;
+  playNonce.value = 0;
+  state.value = createInitialJukeboxState(songList, STARTUP_SETTINGS);
+}
+
+useKioskMode({
+  isActivelyPlaying: playbackActive,
+  onIdleReset: resetIdleJukebox,
+});
+
+watch(
+  () => [selectedGenre.value.key, selectedYear.value, songs.value.length],
+  async () => {
+    await nextTick();
+    if (songListRef.value) {
+      songListRef.value.scrollTop = 0;
+    }
+    updatePagingState();
+    window.setTimeout(updatePagingState, 50);
+  },
+);
+
+onMounted(() => {
+  clientReady.value = true;
+  updatePagingState();
+  window.setTimeout(updatePagingState, 50);
+});
 </script>
 
 <template>
@@ -144,7 +218,33 @@ const handlePlaybackError = () => {
 
       <Instruction number="4">Choose a Song</Instruction>
 
-      <div class="songs" data-testid="song-list">
+      <div class="song-toolbar">
+        <button
+          type="button"
+          class="page-button"
+          data-testid="song-page-up"
+          :disabled="!canScrollUp"
+          @click="pageSongs('up')"
+        >
+          ▲ Up
+        </button>
+        <button
+          type="button"
+          class="page-button"
+          data-testid="song-page-down"
+          :disabled="!canScrollDown"
+          @click="pageSongs('down')"
+        >
+          ▼ Down
+        </button>
+      </div>
+
+      <div
+        ref="songListRef"
+        class="songs"
+        data-testid="song-list"
+        @scroll="updatePagingState"
+      >
         <SongButton
           v-for="(song, index) in songs"
           :key="`${selectedGenre.key}-${selectedYear}-${index}-${song.title}`"
@@ -171,6 +271,7 @@ const handlePlaybackError = () => {
         :stub-player="stubPlayer"
         :play-nonce="playNonce"
         @playback-error="handlePlaybackError"
+        @playback-state="handlePlaybackState"
       />
 
       <Playlist
@@ -184,18 +285,15 @@ const handlePlaybackError = () => {
 </template>
 
 <style scoped lang="sass">
-$background-color: #f0f0f0
-$box-background-color: #ccc
-$box-selected-background-color: aliceblue
-$box-border-color: #999
 $left-bar-color: burlywood
 
 .jukebox
   display: grid
-  grid-template-columns: 225px 1fr 450px
+  grid-template-columns: 225px 1fr 470px
   column-gap: 0
   height: 100vh
   width: 100vw
+  overflow: hidden
 
   .left-bar
     height: 100vh
@@ -208,7 +306,7 @@ $left-bar-color: burlywood
       width: 100%
       text-align: center
       font-weight: bolder
-      font-size: 20px
+      font-size: 22px
       margin-bottom: 15px
 
   .main
@@ -216,14 +314,47 @@ $left-bar-color: burlywood
     display: flex
     flex-direction: column
     height: 100vh
+    min-width: 0
+
+    .song-toolbar
+      display: flex
+      gap: 12px
+      padding: 8px 10px 4px
+
+    .page-button
+      flex: 1
+      min-height: 72px
+      border: 4px solid #1d3557
+      border-radius: 12px
+      background: #1d4e89
+      color: #fff
+      font-size: 1.8em
+      font-weight: bold
+      cursor: pointer
+
+      &:disabled
+        background: #d9e2ec
+        border-color: #9fb3c8
+        color: #627d98
+        cursor: not-allowed
+
+      &:focus-visible
+        outline: 5px solid #f4a261
+        outline-offset: 2px
 
     .songs
-      border-top: 4px solid dodgerblue
+      border-top: 4px solid #1d4e89
       display: flex
       flex: 1 1 auto
       overflow-y: auto
       overflow-x: hidden
-      align-content: stretch
+      align-content: flex-start
       flex-direction: row
       flex-wrap: wrap
+      padding: 4px 6px 12px
+
+  .right-bar
+    height: 100vh
+    overflow-y: auto
+    background: #f7fbff
 </style>

@@ -57,6 +57,24 @@ describe('SongButton', () => {
 
     expect(wrapper.get('[data-testid="unavailable-label"]').text()).toBe('Not currently available');
   });
+
+  it('uses a semantic button with aria-pressed and ignores a rapid second tap', async () => {
+    const wrapper = mount(SongButton, {
+      props: {
+        song: { rank: '1', title: 'I Love', artist: 'Tom T. Hall' },
+        index: 0,
+        selected: true,
+      },
+    });
+
+    const button = wrapper.get('[data-testid="song-button"]');
+    expect(button.element.tagName).toBe('BUTTON');
+    expect(button.attributes('aria-pressed')).toBe('true');
+
+    await button.trigger('click');
+    await button.trigger('click');
+    expect(wrapper.emitted('select')).toHaveLength(1);
+  });
 });
 
 describe('Player', () => {
