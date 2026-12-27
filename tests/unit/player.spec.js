@@ -74,6 +74,16 @@ describe('YouTube player helpers', () => {
     expect(clampVolume('nope')).toBe(DEFAULT_VOLUME);
   });
 
+  it('applies the 80% default even when YouTube initially reports 100%', () => {
+    const player = mockPlayer({
+      getVolume: vi.fn(() => 100),
+    });
+
+    expect(getPlayerVolume(player)).toBe(100);
+    expect(setPlayerVolume(player, DEFAULT_VOLUME)).toBe(80);
+    expect(player.setVolume).toHaveBeenCalledWith(80);
+  });
+
   it('debounces accidental rapid song taps', () => {
     expect(shouldIgnoreSongTap(1000, 1200)).toBe(true);
     expect(shouldIgnoreSongTap(1000, 1400)).toBe(false);

@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { defineComponent, onMounted } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DementiaClock from '../../components/DementiaClock.vue';
 import SongButton from '../../components/SongButton.vue';
@@ -137,5 +138,49 @@ describe('Player', () => {
 
     expect(wrapper.vm.changeVolume(-10)).toBe(70);
     expect(wrapper.vm.changeVolume(50)).toBe(100);
+  });
+
+  it('enforces 80% volume when YouTube initially reports 100%', async () => {
+    const youtubePlayer = {
+      loadVideoById: vi.fn(),
+      playVideo: vi.fn(),
+      pauseVideo: vi.fn(),
+      stopVideo: vi.fn(),
+      setVolume: vi.fn(),
+      getVolume: vi.fn(() => 100),
+      mute: vi.fn(),
+      unMute: vi.fn(),
+    };
+
+    const ScriptYouTubePlayer = defineComponent({
+      name: 'ScriptYouTubePlayer',
+      emits: ['ready'],
+      setup(_, { emit, expose }) {
+        expose({ player: youtubePlayer });
+        onMounted(() => emit('ready'));
+        return () => null;
+      },
+    });
+
+    const wrapper = mount(Player, {
+      props: {
+        song: { title: 'I Love', artist: 'Tom T. Hall', ytVideoId: '65AuuFpNFxY' },
+        stubPlayer: false,
+      },
+      attachTo: document.body,
+      global: {
+        stubs: { ScriptYouTubePlayer },
+      },
+    });
+
+    await wrapper.vm.$nextTick();
+    await wrapper.vm.$nextTick();
+
+    expect(youtubePlayer.getVolume).not.toHaveBeenCalled();
+    expect(youtubePlayer.setVolume).toHaveBeenCalledWith(80);
+    expect(wrapper.vm.volume).toBe(80);
+    expect(wrapper.get('[data-testid="volume-readout"]').text()).toBe('Volume 80%');
+
+    wrapper.unmount();
   });
 });
