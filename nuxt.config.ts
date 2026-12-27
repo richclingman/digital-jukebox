@@ -1,5 +1,22 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+function copyCatalogToPublic() {
+    const destination = resolve('public/data');
+    mkdirSync(destination, { recursive: true });
+    copyFileSync(resolve('static/data/songList.json'), resolve(destination, 'songList.json'));
+    copyFileSync(resolve('static/data/unavailableYoutubeIds.json'), resolve(destination, 'unavailableYoutubeIds.json'));
+}
+
+copyCatalogToPublic();
+
 export default defineNuxtConfig({
+    hooks: {
+        'build:before': copyCatalogToPublic,
+        'nitro:build:before': copyCatalogToPublic,
+    },
+
     modules: [
         // '@vite-pwa/nuxt',
         '@vueuse/nuxt',

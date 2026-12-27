@@ -1,8 +1,8 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import songList from '/static/data/songList.json';
-import unavailableCatalog from '/static/data/unavailableYoutubeIds.json';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import OfflineBanner from '~/components/OfflineBanner.vue';
 import { useKioskMode } from '~/composables/useKioskMode';
+import { CATALOG_URL, UNAVAILABLE_CATALOG_URL, catalogLoadErrorMessage } from '~/utils/catalog';
 import {
   DECADES,
   GENRES,
@@ -30,10 +30,14 @@ const stubPlayer = computed(() => Boolean(runtimeConfig.public.stubYoutubePlayer
 
 const genres = GENRES;
 const decades = DECADES;
-const unavailableIds = new Set(collectUnavailableIds(unavailableCatalog));
+const songList = ref({});
+const unavailableIds = ref(new Set());
 const runtimeUnavailableKeys = ref(new Set());
+const catalogLoading = ref(true);
+const catalogError = ref('');
+const offline = ref(false);
 
-const state = ref(createInitialJukeboxState(songList, STARTUP_SETTINGS));
+const state = ref(createInitialJukeboxState({}, STARTUP_SETTINGS));
 const clientReady = ref(false);
 const playerRef = ref(null);
 const playNonce = ref(0);
@@ -64,7 +68,7 @@ function songContext(song, index, genreKey = selectedGenre.value.key, year = sel
 
 function unavailableFor(song, context) {
   return isSongUnavailable(song, {
-    unavailableIds,
+    unavailableIds: unavailableIds.value,
     runtimeUnavailableKeys: runtimeUnavailableKeys.value,
     context,
   });
@@ -122,15 +126,15 @@ function pageSongs(direction) {
 }
 
 const changeGenre = (genre) => {
-  state.value = applyGenreChange(songList, state.value, genre);
+  state.value = applyGenreChange(songList.value, state.value, genre);
 };
 
 const changeDecade = (decade) => {
-  state.value = applyDecadeChange(songList, state.value, decade);
+  state.value = applyDecadeChange(songList.value, state.value, decade);
 };
 
 const changeYear = (year) => {
-  state.value = applyYearChange(songList, state.value, year);
+  state.value = applyYearChange(songList.value, state.value, year);
 };
 
 const selectSong = (songIndex) => {
@@ -162,7 +166,29 @@ function resetIdleJukebox() {
   playerRef.value?.stopPlayback?.();
   playbackActive.value = false;
   playNonce.value = 0;
-  state.value = createInitialJukeboxState(songList, STARTUP_SETTINGS);
+  state.value = createInitialJukeboxState(songList.value, STARTUP_SETTINGS);
+}
+
+function updateOnlineStatus() {
+  offline.value = typeof navigator !== 'undefined' ? !navigator.onLine : false;
+}
+
+async function loadCatalog() {
+  catalogLoading.value = true;
+  catalogError.value = '';
+  try {
+    const [catalog, unavailableCatalog] = await Promise.all([
+      $fetch(CATALOG_URL),
+      $fetch(UNAVAILABLE_CATALOG_URL).catch(() => ({ ids: [] })),
+    ]);
+    songList.value = catalog || {};
+    unavailableIds.value = new Set(collectUnavailableIds(unavailableCatalog));
+    state.value = createInitialJukeboxState(songList.value, STARTUP_SETTINGS);
+  } catch (error) {
+    catalogError.value = catalogLoadErrorMessage(error);
+  } finally {
+    catalogLoading.value = false;
+  }
 }
 
 useKioskMode({
@@ -182,15 +208,28 @@ watch(
   },
 );
 
-onMounted(() => {
+onMounted(async () => {
+  updateOnlineStatus();
+  window.addEventListener('online', updateOnlineStatus);
+  window.addEventListener('offline', updateOnlineStatus);
+  await loadCatalog();
   clientReady.value = true;
+  await nextTick();
   updatePagingState();
   window.setTimeout(updatePagingState, 50);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('online', updateOnlineStatus);
+  window.removeEventListener('offline', updateOnlineStatus);
 });
 </script>
 
 <template>
-  <div class="jukebox" :data-ready="clientReady ? 'true' : 'false'">
+  <OfflineBanner :offline="offline" />
+  <div v-if="catalogLoading" class="catalog-status" data-testid="catalog-loading">Loading songs…</div>
+  <div v-else-if="catalogError" class="catalog-status error" data-testid="catalog-error">{{ catalogError }}</div>
+  <div v-else class="jukebox" :data-ready="clientReady ? 'true' : 'false'">
     <div class="left-bar">
       <img src="/img/jukebox_8676230.png" alt="Image of jukebox"/>
       <div class="brand">
@@ -286,6 +325,20 @@ onMounted(() => {
 
 <style scoped lang="sass">
 $left-bar-color: burlywood
+
+.catalog-status
+  height: 100vh
+  display: flex
+  align-items: center
+  justify-content: center
+  font-size: 2.4em
+  font-weight: bold
+  color: #102a43
+  background: lightcyan
+
+  &.error
+    color: #7a0000
+    background: #ffd6d6
 
 .jukebox
   display: grid

@@ -475,11 +475,11 @@ defineExpose({
   justify-content: center
   text-align: center
   padding: 16px
-  background: rgba(0, 0, 0, 0.72)
+  background: #111
   color: #fff
   font-size: 1.5em
   font-weight: bold
-  z-index: 2
+  z-index: 4
 
 .stub-player, .unavailable-panel
   margin: 10px

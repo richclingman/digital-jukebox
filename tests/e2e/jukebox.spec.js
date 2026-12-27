@@ -25,6 +25,7 @@ async function openJukebox(page) {
   await expect(page.getByTestId('dementia-clock')).toHaveAttribute('data-clock-ready', 'true');
   await expect(page.getByTestId('song-list')).toBeVisible();
   await expect(page.locator('.jukebox')).toHaveAttribute('data-ready', 'true');
+  await expect(page.getByTestId('song-button').first()).toBeVisible();
 }
 
 test.describe('digital jukebox', () => {
@@ -164,5 +165,15 @@ test.describe('digital jukebox', () => {
     await expect(page.getByTestId('volume-readout')).toHaveText('Volume 70%');
     await page.getByTestId('control-volume-up').click();
     await expect(page.getByTestId('volume-readout')).toHaveText('Volume 80%');
+  });
+
+  test('shows a large offline banner when the browser goes offline', async ({ page, context }) => {
+    await openJukebox(page);
+    await context.setOffline(true);
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(page.getByTestId('offline-banner')).toHaveText('No internet connection');
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.getByTestId('offline-banner')).toHaveCount(0);
   });
 });
