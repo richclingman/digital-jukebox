@@ -4,7 +4,7 @@ Rich Clingman, Ozark, Missouri, USA
 
 A large touchscreen jukebox for elderly residents in assisted living. It plays Top 100, Country, Rock & Roll, and R&B chart songs from 1900 to the present, using lists from [playback.fm](https://playback.fm/).
 
-The live player is published at [https://jukebox.richclingman.com/jukebox](https://jukebox.richclingman.com/jukebox). Opening `/` redirects to `/jukebox`. Background about the project is at `/about`.
+The live player is published at [https://jukebox.richclingman.com/](https://jukebox.richclingman.com/). Opening `/jukebox` redirects to `/`. Background about the project is at `/about`.
 
 ## Motivation
 
@@ -70,7 +70,7 @@ npm install
 npm run dev
 ```
 
-The touchscreen player is served at `/jukebox`. Useful scripts:
+The touchscreen player is served at `/`. Useful scripts:
 
 ```bash
 npm run dev                 # local Nuxt dev server
@@ -89,7 +89,7 @@ Netlify builds with `npm run generate` and publishes `.output/public`, as config
 npx nuxt generate
 ```
 
-`/` redirects to `/jukebox`, which is the bookmarked kiosk URL.
+`/` is the kiosk URL. `/jukebox` permanently redirects to `/`.
 
 For a manual production deploy after generate:
 
@@ -105,7 +105,7 @@ Unit tests use Vitest and Vue Test Utils:
 npm run test:unit
 ```
 
-Playwright end-to-end tests use a 1920×1080 touch viewport. Local runs generate a static build with a stubbed YouTube player and serve `.output/public`:
+Playwright end-to-end tests use a 1920×1080 touch viewport. Local runs generate a static build with a stubbed YouTube player and serve `.output/public`, including the `/jukebox` redirect to `/`:
 
 ```bash
 npx playwright install chromium
@@ -115,7 +115,7 @@ npm run test:e2e
 To run the same suite against the live site after deploy:
 
 ```bash
-BASE_URL=https://jukebox.richclingman.com/jukebox npm run test:e2e
+BASE_URL=https://jukebox.richclingman.com npm run test:e2e
 ```
 
 ## YouTube ID validation

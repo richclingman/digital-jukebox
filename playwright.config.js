@@ -20,8 +20,8 @@ export default defineConfig({
   webServer: liveBaseUrl
     ? undefined
     : {
-        command: 'NUXT_PUBLIC_STUB_YOUTUBE_PLAYER=1 NUXT_TELEMETRY_DISABLED=1 npm run generate && npx --yes serve .output/public -l tcp://127.0.0.1:4173',
-        url: `${localBaseUrl}/jukebox`,
+        command: 'CI=1 NUXT_PUBLIC_STUB_YOUTUBE_PLAYER=1 NUXT_TELEMETRY_DISABLED=1 npm run generate && node scripts/serve-static.mjs',
+        url: `${localBaseUrl}/`,
         reuseExistingServer: !process.env.CI,
         timeout: 300_000,
       },

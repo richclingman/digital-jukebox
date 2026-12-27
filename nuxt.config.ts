@@ -67,7 +67,8 @@ export default defineNuxtConfig({
         },
         prerender: {
             crawlLinks: true,
-            routes: ['/', '/jukebox', '/about'],
+            routes: ['/', '/about'],
+            ignore: ['/jukebox', '/jukebox/'],
         },
     },
 
@@ -107,7 +108,8 @@ export default defineNuxtConfig({
     },
 
     routeRules: {
-        '/': { redirect: '/jukebox' },
+        '/jukebox': { redirect: { to: '/', statusCode: 301 } },
+        '/jukebox/': { redirect: { to: '/', statusCode: 301 } },
     },
 
     compatibilityDate: "2024-07-19",

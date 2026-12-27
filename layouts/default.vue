@@ -3,7 +3,7 @@
     <nav class="navbar has-shadow is-primary">
       <div class="container px-3" style="max-width: 1024px;">
         <div class="navbar-brand">
-          <nuxtLink to="/jukebox" class="navbar-item">
+          <nuxtLink to="/" class="navbar-item">
             <img src="/android-chrome-192x192.png" alt="Digital Jukebox" class="" style="max-height: 50px;">
           </nuxtLink>
           <div class="navbar-burger" @click="navActive = !navActive">
