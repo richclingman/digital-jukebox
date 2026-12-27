@@ -41,6 +41,15 @@ export default defineNuxtConfig({
         },
     },
 
+    // Keep static generate output stable locally and on Netlify.
+    // Netlify's Nitro preset otherwise writes `nuxt generate` to `dist/`.
+    nitro: {
+        output: {
+            dir: '.output',
+            publicDir: '.output/public',
+        },
+    },
+
     // @ts-ignore
     css: [
         "@/assets/style/main.sass",
