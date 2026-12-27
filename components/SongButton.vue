@@ -1,131 +1,158 @@
 <script setup>
+import { ref } from 'vue';
 import { UNAVAILABLE_SONG_LABEL } from '~/utils/youtube';
+import { shouldIgnoreSongTap } from '~/utils/player';
 
-defineProps(['song', 'selected', 'noPlay', 'genre', 'year', 'index', 'unavailable']);
-defineEmits(['select']);
+const props = defineProps(['song', 'selected', 'noPlay', 'genre', 'year', 'index', 'unavailable']);
+const emit = defineEmits(['select']);
+const lastTapAt = ref(null);
+
+function onSelect() {
+  if (props.noPlay) {
+    return;
+  }
+  const now = Date.now();
+  if (shouldIgnoreSongTap(lastTapAt.value, now)) {
+    return;
+  }
+  lastTapAt.value = now;
+  emit('select', props.index);
+}
 </script>
 
 <template>
-  <div
-    v-if="song.title"
+  <button
+    v-if="song.title && !noPlay"
+    type="button"
     class="song"
-    :class="{ selected: selected, 'no-play': noPlay, unavailable: unavailable }"
-    :data-testid="noPlay ? 'now-playing-song' : 'song-button'"
+    :class="{ selected: selected, unavailable: unavailable }"
+    data-testid="song-button"
     :data-song-index="index"
     :data-song-title="song.title"
     :data-song-rank="song.rank"
     :data-unavailable="unavailable ? 'true' : 'false'"
-    @click="!noPlay && $emit('select', index)"
+    :aria-pressed="selected ? 'true' : 'false'"
+    :aria-label="`${song.rank}: ${song.title} by ${song.artist}`"
+    @click="onSelect"
   >
-    <div class="background"></div>
-
-    <div class="foreground">
-      <div v-if="!noPlay && !unavailable" class="song-button">
-        <div>PLAY</div>
-      </div>
-
-      <div v-if="!noPlay && unavailable" class="unavailable-badge" data-testid="unavailable-label">
+    <div class="rank">{{ song.rank }}</div>
+    <div class="copy">
+      <div class="songTitle">{{ song.title }}</div>
+      <div class="songArtist">{{ song.artist }}</div>
+      <div v-if="unavailable" class="unavailable-badge" data-testid="unavailable-label">
         {{ UNAVAILABLE_SONG_LABEL }}
       </div>
+      <div v-else class="play-label">{{ selected ? 'PLAYING' : 'PLAY' }}</div>
+    </div>
+  </button>
 
-      <div v-if="noPlay" class="songTitle ml-6 truncate leading-3">{{ year }}: {{ genre }}</div>
-
-      <div class="songTitle ml-6 truncate text-2xl font-bold">{{ song.rank }}: {{ song.title }}</div>
-      <div class="songArtist ml-10 truncate text-2xl">{{ song.artist }}</div>
+  <div
+    v-else-if="song.title"
+    class="song no-play selected"
+    data-testid="now-playing-song"
+  >
+    <div class="copy">
+      <div class="songTitle">{{ year }}: {{ genre }}</div>
+      <div class="songTitle">{{ song.rank }}: {{ song.title }}</div>
+      <div class="songArtist">{{ song.artist }}</div>
     </div>
   </div>
 </template>
 
 <style scoped lang="sass">
-$background-color: #f0f0f0
-$box-background-color: #ccc
-$box-selected-background-color: aliceblue
-$box-border-color: #999
-$left-bar-color: burlywood
-
 .song
-  width: 25%
-  height: 150px
+  width: calc(33.333% - 12px)
+  min-height: 132px
+  margin: 6px
+  padding: 12px
+  display: flex
+  gap: 12px
+  align-items: stretch
+  text-align: left
+  border: 4px solid #1f2933
+  border-radius: 14px
+  background: #fffef8
+  color: #102a43
+  cursor: pointer
+  box-shadow: 0 2px 0 #1f2933
 
-  .foreground
-    position: relative
-    top: -63px
+  &:focus-visible
+    outline: 5px solid #f4a261
+    outline-offset: 2px
 
-    .songTitle, .songArtist
-      color: blue
+  .rank
+    flex: 0 0 58px
+    display: flex
+    align-items: center
+    justify-content: center
+    border-radius: 10px
+    background: #1d4e89
+    color: #fff
+    font-size: 1.8em
+    font-weight: bold
 
-  .background
-    width: 182px
-    height: 66px
-    background: url(/controls/rectangularButtons.png) -423px -11px
-    text-align: center
-    vertical-align: middle
-    scale: 173% 249%
-    position: relative
-    left: 66px
-    top: 50px
+  .copy
+    min-width: 0
+    flex: 1
 
-  .song-button
-    width: 80px
-    height: 46px
-    background: url(/controls/UIbottonsKit.png) -296px -138px
-    text-align: center
+  .songTitle
+    font-size: 1.45em
+    font-weight: bold
+    line-height: 1.2em
+    color: #102a43
+    display: -webkit-box
+    -webkit-line-clamp: 2
+    -webkit-box-orient: vertical
+    overflow: hidden
 
-    div
-      padding-top: 10px
-      color: antiquewhite
-      @apply font-bold
+  .songArtist
+    margin-top: 6px
+    font-size: 1.2em
+    line-height: 1.2em
+    color: #243b53
+    display: -webkit-box
+    -webkit-line-clamp: 2
+    -webkit-box-orient: vertical
+    overflow: hidden
+
+  .play-label
+    margin-top: 8px
+    display: inline-block
+    padding: 4px 10px
+    border-radius: 8px
+    background: #0b6e4f
+    color: #fff
+    font-weight: bold
+    font-size: 1.05em
 
   .unavailable-badge
-    min-height: 46px
-    margin: 0 8px 4px 8px
+    margin-top: 8px
     padding: 6px 8px
     color: #fff
     background: #8b0000
-    border-radius: 6px
+    border-radius: 8px
     font-weight: bold
-    font-size: 1.15em
+    font-size: 1.05em
     line-height: 1.15em
     text-align: center
 
   &.unavailable
-    .songTitle, .songArtist
-      color: #5a1a1a
+    background: #fde8e8
+    border-color: #7a0000
 
-    .background
-      filter: grayscale(0.7)
-      opacity: 0.85
+    .rank
+      background: #7a0000
 
   &.selected
-    background-color: $box-selected-background-color
+    background: #fff3bf
+    border-color: #0b6e4f
+    box-shadow: inset 0 0 0 3px #0b6e4f
 
-    .background
-      background: url(/controls/rectangularButtons.png) -423px -85px
+    .rank
+      background: #0b6e4f
 
-    .foreground
-
-      .songTitle, .songArtist
-        color: white
-
-      .unavailable-badge
-        color: #fff
-        background: #5a0000
-
-      .song-button
-        background: url(/controls/UIbottonsKit.png) -492px -138px
-
-        div
-          color: greenyellow
-
-.song
   &.no-play
-    width: 310px
-    height: fit-content
-
-    .songArtist
-      line-height: 0.9em
-
-    .foreground
-      top: -17px
-      left: 7px
+    width: 100%
+    min-height: 0
+    cursor: default
 </style>

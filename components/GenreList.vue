@@ -20,8 +20,10 @@ $left-bar-color: burlywood
 
 .genres
   display: flex
-  justify-content: space-between
-  align-items: flex-start
+  justify-content: flex-start
+  align-items: stretch
+  gap: 10px
+  padding: 6px 10px 0
 
   .takeup
     flex: 1

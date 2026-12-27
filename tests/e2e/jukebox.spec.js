@@ -11,10 +11,21 @@ function jukeboxUrl() {
 }
 
 async function openJukebox(page) {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(String(error)));
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      pageErrors.push(message.text());
+    }
+  });
+  page._jukeboxPageErrors = pageErrors;
+
   await page.goto(jukeboxUrl());
   await expect(page.getByTestId('dementia-clock')).toBeVisible();
+  await expect(page.getByTestId('dementia-clock')).toHaveAttribute('data-clock-ready', 'true');
   await expect(page.getByTestId('song-list')).toBeVisible();
   await expect(page.locator('.jukebox')).toHaveAttribute('data-ready', 'true');
+  await expect(page.getByTestId('song-button').first()).toBeVisible();
 }
 
 test.describe('digital jukebox', () => {
@@ -40,6 +51,18 @@ test.describe('digital jukebox', () => {
     const hour12 = now.getHours() % 12 === 0 ? 12 : now.getHours() % 12;
     await expect(clockTime).toContainText(`${hour12}:`);
     await expect(page.getByTestId('playback-status')).toHaveText('Tap a song to play');
+
+    const hydrationErrors = (page._jukeboxPageErrors || []).filter((text) => /hydration|mismatch/i.test(text));
+    expect(hydrationErrors).toEqual([]);
+  });
+
+  test('starts playback from a single song tap without a second tap on the player', async ({ page }) => {
+    await openJukebox(page);
+    await page.getByTestId('song-button').first().click();
+    await expect(page.getByTestId('playback-status')).toHaveText(/Now playing|Loading song/);
+    await expect(page.getByTestId('player-song-title')).toContainText('I Love');
+    await expect(page.getByTestId('playback-status')).not.toHaveText('Tap a song to play');
+    await expect(page.getByTestId('playback-status')).not.toHaveText('Paused');
   });
 
   test('taps Genre → Decade → Year → Song, including genre-switch and 1951 rank-gap regressions', async ({ page }) => {
@@ -104,5 +127,53 @@ test.describe('digital jukebox', () => {
     await unavailable.click();
     await expect(page.getByTestId('playback-status')).toHaveText('Not currently available');
     await expect(page.getByTestId('player-unavailable')).toHaveText('Not currently available');
+  });
+
+  test('uses large semantic controls, song paging, and external playback buttons', async ({ page }) => {
+    await openJukebox(page);
+
+    const genre = page.getByTestId('genre-country');
+    const decade = page.getByTestId('decade-1970');
+    const year = page.getByTestId('year-1974');
+    for (const control of [genre, decade, year]) {
+      const box = await control.boundingBox();
+      expect(box?.height || 0).toBeGreaterThanOrEqual(68);
+    }
+
+    const song = page.getByTestId('song-button').first();
+    await expect(song).toHaveJSProperty('tagName', 'BUTTON');
+    await expect(song).toHaveAttribute('aria-pressed', 'false');
+
+    await expect(page.getByTestId('song-page-down')).toBeEnabled();
+    await page.getByTestId('song-page-down').click();
+    await expect.poll(async () => page.getByTestId('song-list').evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+
+    await page.getByTestId('song-page-up').click();
+    await expect.poll(async () => page.getByTestId('song-list').evaluate((el) => el.scrollTop)).toBeLessThan(20);
+
+    await song.click();
+    await expect(song).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('playback-controls')).toBeVisible();
+    await expect(page.getByTestId('volume-readout')).toContainText('Volume');
+    await expect(page.getByTestId('control-play-pause')).toHaveText(/Pause|Play/);
+
+    await page.getByTestId('control-play-pause').click();
+    await expect(page.getByTestId('playback-status')).toHaveText(/Paused|Now playing/);
+    await page.getByTestId('control-stop').click();
+    await expect(page.getByTestId('playback-status')).toHaveText('Stopped');
+    await page.getByTestId('control-volume-down').click();
+    await expect(page.getByTestId('volume-readout')).toHaveText('Volume 70%');
+    await page.getByTestId('control-volume-up').click();
+    await expect(page.getByTestId('volume-readout')).toHaveText('Volume 80%');
+  });
+
+  test('shows a large offline banner when the browser goes offline', async ({ page, context }) => {
+    await openJukebox(page);
+    await context.setOffline(true);
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(page.getByTestId('offline-banner')).toHaveText('No internet connection');
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.getByTestId('offline-banner')).toHaveCount(0);
   });
 });

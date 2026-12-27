@@ -2,10 +2,9 @@
 
 Rich Clingman, Ozark, Missouri, USA
 
-Play "Top 100" songs in each year from 1900 to current.
+A large touchscreen jukebox for elderly residents in assisted living. It plays Top 100, Country, Rock & Roll, and R&B chart songs from 1900 to the present, using lists from [playback.fm](https://playback.fm/).
 
-Uses lists from
-[playback.fm](https://playback.fm/)
+The live player is published at [https://jukebox.richclingman.com/jukebox](https://jukebox.richclingman.com/jukebox). Opening `/` redirects to `/jukebox`. Background about the project is at `/about`.
 
 ## Motivation
 
@@ -28,7 +27,18 @@ I also looked at digital karaoke machines. These also did not meet my needs.
 After seeing a 36" touch screen display at a furniture store,
 I thought, *Why not?*
 
-I began envisioning a digital jukebox based on a touch
+I began envisioning a digital jukebox based on a touch screen, large buttons, and a simple four-step flow: genre, decade, year, then song.
+
+## How the player works
+
+1. Choose a genre, decade, and year.
+2. Tap a song tile once. The persistent YouTube player loads and starts that song from the same tap.
+3. Use the large **Play / Pause**, **Stop**, and **Volume − / +** controls beside the video.
+4. Use **▲ Up** and **▼ Down** to page through the song list without drag-scrolling.
+
+Songs with missing or unplayable YouTube IDs stay in the list and are labeled **Not currently available**. Playback continues while browsing other years. After 15 minutes of inactivity, and only when nothing is actively playing, the kiosk returns to Country / 1974.
+
+The song catalog lives in `static/data/songList.json`. During build and generate, that file is copied to `public/data/songList.json` and fetched by the player so the 4.7 MB catalog is not bundled into the main JavaScript.
 
 ## Research
 
@@ -53,18 +63,6 @@ There are several ways to retrieve the charts...
 * https://playback.fm/charts/rnb/1974
 * https://playback.fm/charts/brasil/1974
 
-## Mr. Smartypants, how can I scrape the lists?
-
-* "What is the easiest method to scrape the playback.fm charts pages to build a json list of songs and links?"
-* The response was in Python.
-* "Please provide scraping code for nodejs"
-
-The initial files were commited in the repo and then modified as needed.
-
-## Other Resources
-
-* [Jukebox Png](https://pngtree.com/freepng/jukebox_8676230.html)
-
 ## Development
 
 ```bash
@@ -72,13 +70,32 @@ npm install
 npm run dev
 ```
 
-The touchscreen player is served at `/jukebox`. A production static build is created with:
+The touchscreen player is served at `/jukebox`. Useful scripts:
+
+```bash
+npm run dev                 # local Nuxt dev server
+npm run generate            # static production build in .output/public
+npm run preview             # preview the production build
+npm run test:unit           # Vitest unit tests
+npm run test:e2e            # Playwright tests against a stubbed static build
+npm run validate:youtube    # optional YouTube ID checks
+```
+
+## Netlify deploy
+
+Netlify builds with `npm run generate` and publishes `.output/public`, as configured in `netlify.toml`.
 
 ```bash
 npx nuxt generate
 ```
 
-Netlify publishes `.output/public` using `netlify.toml`.
+`/` redirects to `/jukebox`, which is the bookmarked kiosk URL.
+
+For a manual production deploy after generate:
+
+```bash
+npm run deploy-prod
+```
 
 ## Tests
 
@@ -119,7 +136,7 @@ npm run validate:youtube -- --genre rnb --year 1985 --limit 10 --dry-run
 npm run validate:youtube -- --full --out static/data/unavailableYoutubeIds.json
 ```
 
-The validator supports `--genre`, `--year`, `--limit`, `--concurrency`, `--delay-ms`, `--missing-only`, `--dry-run`, and `--full`. Results written to `static/data/unavailableYoutubeIds.json` are read by the jukebox so matching songs show as unavailable.
+The validator supports `--genre`, `--year`, `--limit`, `--concurrency`, `--delay-ms`, `--missing-only`, `--dry-run`, and `--full`. Results written to `static/data/unavailableYoutubeIds.json` are copied to `public/data/` and read by the jukebox so matching songs show as unavailable.
 
 The optional utility tests are excluded from the default unit-test run:
 
@@ -127,5 +144,7 @@ The optional utility tests are excluded from the default unit-test run:
 npm run test:youtube-ids
 ```
 
+## Other Resources
 
-
+* [Jukebox Png](https://pngtree.com/freepng/jukebox_8676230.html)
+* Chart lists from [playback.fm](https://playback.fm/)

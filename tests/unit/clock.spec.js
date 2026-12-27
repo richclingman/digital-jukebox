@@ -45,4 +45,10 @@ describe('clock formatting', () => {
     expect(snapshot.date).toContain('December 27, 2026');
     expect(millisecondsUntilNextMinute(date)).toBe(47_750);
   });
+
+  it('formats using the runtime local timezone rather than a baked UTC clock', () => {
+    const localMorning = new Date(2026, 11, 27, 8, 15, 0);
+    expect(formatClockTime(localMorning)).toBe('8:15 AM');
+    expect(getClockSnapshot(localMorning).partOfDay).toBe('Morning');
+  });
 });

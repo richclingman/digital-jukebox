@@ -11,6 +11,9 @@
 .netlify
 dist
 
+# Copied from static/data during build so the client can fetch JSON instead of bundling it
+public/data
+
 # Test outputs
 test-results
 playwright-report

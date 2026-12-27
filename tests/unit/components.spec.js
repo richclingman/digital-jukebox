@@ -22,6 +22,7 @@ describe('DementiaClock', () => {
     });
     await wrapper.vm.$nextTick();
 
+    expect(wrapper.get('[data-testid="dementia-clock"]').attributes('data-clock-ready')).toBe('true');
     expect(wrapper.get('[data-testid="clock-time"]').text()).toBe('12:05 AM');
 
     await vi.advanceTimersByTimeAsync(60_000);
@@ -56,6 +57,24 @@ describe('SongButton', () => {
 
     expect(wrapper.get('[data-testid="unavailable-label"]').text()).toBe('Not currently available');
   });
+
+  it('uses a semantic button with aria-pressed and ignores a rapid second tap', async () => {
+    const wrapper = mount(SongButton, {
+      props: {
+        song: { rank: '1', title: 'I Love', artist: 'Tom T. Hall' },
+        index: 0,
+        selected: true,
+      },
+    });
+
+    const button = wrapper.get('[data-testid="song-button"]');
+    expect(button.element.tagName).toBe('BUTTON');
+    expect(button.attributes('aria-pressed')).toBe('true');
+
+    await button.trigger('click');
+    await button.trigger('click');
+    expect(wrapper.emitted('select')).toHaveLength(1);
+  });
 });
 
 describe('Player', () => {
@@ -82,5 +101,41 @@ describe('Player', () => {
       stubPlayer: true,
     });
     expect(playing.get('[data-testid="playback-status"]').text()).toBe('Now playing');
+  });
+
+  it('starts stubbed playback from a single song tap and supports transport controls', async () => {
+    const wrapper = mount(Player, {
+      props: {
+        song: {},
+        stubPlayer: true,
+        playNonce: 0,
+      },
+      global: {
+        stubs: { ScriptYouTubePlayer: true },
+      },
+    });
+
+    expect(wrapper.get('[data-testid="playback-status"]').text()).toBe('Tap a song to play');
+
+    await wrapper.setProps({
+      song: { title: 'I Love', artist: 'Tom T. Hall', ytVideoId: '65AuuFpNFxY' },
+      playNonce: 1,
+    });
+    expect(wrapper.get('[data-testid="playback-status"]').text()).toBe('Now playing');
+
+    wrapper.vm.pausePlayback();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('[data-testid="playback-status"]').text()).toBe('Paused');
+
+    wrapper.vm.resumePlayback();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('[data-testid="playback-status"]').text()).toBe('Now playing');
+
+    wrapper.vm.stopPlayback();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('[data-testid="playback-status"]').text()).toBe('Stopped');
+
+    expect(wrapper.vm.changeVolume(-10)).toBe(70);
+    expect(wrapper.vm.changeVolume(50)).toBe(100);
   });
 });

@@ -1,5 +1,22 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+function copyCatalogToPublic() {
+    const destination = resolve('public/data');
+    mkdirSync(destination, { recursive: true });
+    copyFileSync(resolve('static/data/songList.json'), resolve(destination, 'songList.json'));
+    copyFileSync(resolve('static/data/unavailableYoutubeIds.json'), resolve(destination, 'unavailableYoutubeIds.json'));
+}
+
+copyCatalogToPublic();
+
 export default defineNuxtConfig({
+    hooks: {
+        'build:before': copyCatalogToPublic,
+        'nitro:build:before': copyCatalogToPublic,
+    },
+
     modules: [
         // '@vite-pwa/nuxt',
         '@vueuse/nuxt',
@@ -48,6 +65,10 @@ export default defineNuxtConfig({
             dir: '.output',
             publicDir: '.output/public',
         },
+        prerender: {
+            crawlLinks: true,
+            routes: ['/', '/jukebox', '/about'],
+        },
     },
 
     // @ts-ignore
@@ -71,6 +92,22 @@ export default defineNuxtConfig({
                 }
             }
         }
+    },
+
+    app: {
+        head: {
+            title: 'Digital Jukebox',
+            meta: [
+                {
+                    name: 'viewport',
+                    content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no',
+                },
+            ],
+        },
+    },
+
+    routeRules: {
+        '/': { redirect: '/jukebox' },
     },
 
     compatibilityDate: "2024-07-19",
