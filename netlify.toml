@@ -10,3 +10,4 @@
   from = "/"
   to = "/jukebox"
   status = 302
+  force = true

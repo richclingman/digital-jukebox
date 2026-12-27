@@ -6,7 +6,6 @@ import {
   DEFAULT_VOLUME,
   PLACEHOLDER_VIDEO_ID,
   YOUTUBE_PRELOAD_VARS,
-  getPlayerVolume,
   pausePlayer,
   playVideoId,
   resolvePlayerInstance,
@@ -262,8 +261,8 @@ function stateChange(event) {
 function handleReady() {
   isLoaded.value = true;
   const player = currentPlayer();
-  volume.value = getPlayerVolume(player, volume.value);
-  setPlayerVolume(player, volume.value);
+  // YouTube reports 100% until we set a volume. Keep the kiosk default of 80%.
+  volume.value = setPlayerVolume(player, DEFAULT_VOLUME);
 
   if (pendingGesturePlay.value && canPlay.value) {
     playVideoId(player, videoId.value);
