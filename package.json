@@ -15,7 +15,7 @@
     "test": "npm run test:unit",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "test:e2e:live": "BASE_URL=https://jukebox.richclingman.com/jukebox playwright test",
+    "test:e2e:live": "BASE_URL=https://jukebox.richclingman.com playwright test",
     "validate:youtube": "node scripts/validate-youtube-ids.mjs",
     "validate:youtube:sample": "node scripts/validate-youtube-ids.mjs --genre country --year 1974 --limit 5 --dry-run",
     "validate:youtube:missing": "node scripts/validate-youtube-ids.mjs --missing-only --full --dry-run",

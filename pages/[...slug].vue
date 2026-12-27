@@ -17,7 +17,7 @@
 
             <p>
             Please head to the
-              <NuxtLink to="/jukebox">Jukebox</NuxtLink>
+              <NuxtLink to="/">Jukebox</NuxtLink>
             or select a page from the navigation bar above.
             </p>
           </blockquote>

@@ -7,7 +7,13 @@
   NUXT_TELEMETRY_DISABLED = "1"
 
 [[redirects]]
-  from = "/"
-  to = "/jukebox"
-  status = 302
+  from = "/jukebox"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/jukebox/"
+  to = "/"
+  status = 301
   force = true

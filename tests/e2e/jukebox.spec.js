@@ -1,13 +1,20 @@
 import { expect, test } from '@playwright/test';
 
+function siteOrigin() {
+  const baseUrl = process.env.BASE_URL || 'http://127.0.0.1:4173';
+  return new URL(baseUrl).origin;
+}
+
 function jukeboxUrl() {
   const baseUrl = process.env.BASE_URL;
   if (!baseUrl) {
-    return '/jukebox';
+    return '/';
   }
-  return baseUrl.endsWith('/jukebox') || baseUrl.endsWith('/jukebox/')
-    ? baseUrl
-    : new URL('/jukebox', baseUrl).toString();
+  const url = new URL(baseUrl);
+  if (url.pathname === '/jukebox' || url.pathname === '/jukebox/') {
+    url.pathname = '/';
+  }
+  return url.toString();
 }
 
 async function openJukebox(page) {
@@ -20,7 +27,8 @@ async function openJukebox(page) {
   });
   page._jukeboxPageErrors = pageErrors;
 
-  await page.goto(jukeboxUrl());
+  const response = await page.goto(jukeboxUrl());
+  expect(response?.ok()).toBeTruthy();
   await expect(page.getByTestId('dementia-clock')).toBeVisible();
   await expect(page.getByTestId('dementia-clock')).toHaveAttribute('data-clock-ready', 'true');
   await expect(page.getByTestId('song-list')).toBeVisible();
@@ -35,9 +43,10 @@ test.describe('digital jukebox', () => {
     }
   });
 
-  test('loads /jukebox with defaults and a live 12-hour clock', async ({ page }) => {
+  test('loads / with defaults and a live 12-hour clock', async ({ page }) => {
     await openJukebox(page);
 
+    await expect(page).toHaveURL(/\/(?:\?.*)?$/);
     await expect(page.getByTestId('genre-country')).toHaveClass(/selected/);
     await expect(page.getByTestId('decade-1970')).toHaveClass(/selected/);
     await expect(page.getByTestId('year-1974')).toHaveClass(/selected/);
@@ -54,6 +63,32 @@ test.describe('digital jukebox', () => {
 
     const hydrationErrors = (page._jukeboxPageErrors || []).filter((text) => /hydration|mismatch/i.test(text));
     expect(hydrationErrors).toEqual([]);
+  });
+
+  test('redirects /jukebox and /jukebox/ to /', async ({ page, request }) => {
+    for (const path of ['/jukebox', '/jukebox/']) {
+      const redirect = await request.get(new URL(path, `${siteOrigin()}/`).toString(), {
+        maxRedirects: 0,
+      });
+      expect([301, 302, 307, 308]).toContain(redirect.status());
+      expect(redirect.headers().location).toMatch(/\/$/);
+
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/(?:\?.*)?$/);
+      await expect(page.locator('.jukebox')).toBeVisible();
+    }
+  });
+
+  test('loads /about with the project description and a link to the jukebox', async ({ page }) => {
+    const response = await page.goto('/about');
+    expect(response?.ok()).toBeTruthy();
+    await expect(page.getByRole('heading', { name: 'digital-jukebox' })).toBeVisible();
+    await expect(page.getByText('My 94 & 96-year-old parents want to purchase a Jukebox')).toBeVisible();
+    const jukeboxLink = page.locator('a[href="/"]').filter({ has: page.locator('img[alt="Image of an old-fashioned jukebox"]') });
+    await expect(jukeboxLink).toBeVisible();
+    await jukeboxLink.click();
+    await expect(page).toHaveURL(/\/(?:\?.*)?$/);
+    await expect(page.locator('.jukebox')).toBeVisible();
   });
 
   test('starts playback from a single song tap without a second tap on the player', async ({ page }) => {

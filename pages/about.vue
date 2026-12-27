@@ -5,7 +5,7 @@
         <h1>Digital Jukebox</h1>
         <p>
           Play Top 100 songs from each year.
-          <NuxtLink to="/jukebox">Open the jukebox</NuxtLink>
+          <NuxtLink to="/">Open the jukebox</NuxtLink>
         </p>
       </template>
     </ContentDoc>
