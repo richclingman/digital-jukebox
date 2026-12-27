@@ -4,11 +4,14 @@ import { getClockSnapshot, millisecondsUntilNextMinute } from '~/utils/clock';
 
 defineProps(['location', 'city', 'state']);
 
-const snapshot = getClockSnapshot();
-const dayOfWeek = ref(snapshot.dayOfWeek);
-const partOfDay = ref(snapshot.partOfDay);
-const time = ref(snapshot.time);
-const date = ref(snapshot.date);
+// Keep SSR/prerender markup timezone-agnostic. Netlify bakes the build
+// server's UTC clock into static HTML; filling these on mount avoids a
+// Vue hydration mismatch when the browser is in local time.
+const dayOfWeek = ref('');
+const partOfDay = ref('');
+const time = ref('');
+const date = ref('');
+const clockReady = ref(false);
 
 let minuteTimeoutId = null;
 let minuteIntervalId = null;
@@ -19,6 +22,7 @@ function updateClock() {
   partOfDay.value = next.partOfDay;
   time.value = next.time;
   date.value = next.date;
+  clockReady.value = true;
 }
 
 onMounted(() => {
@@ -40,11 +44,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="clock" data-testid="dementia-clock">
-    <div class="text-5xl">{{ dayOfWeek }}</div>
-    <div class="text-3xl">{{ partOfDay }}</div>
-    <div class="text-5xl pt-3" data-testid="clock-time">{{ time }}</div>
-    <div class="text-3xl">{{ date }}</div>
+  <div class="clock" data-testid="dementia-clock" :data-clock-ready="clockReady ? 'true' : 'false'">
+    <div class="text-5xl">{{ dayOfWeek || '\u00a0' }}</div>
+    <div class="text-3xl">{{ partOfDay || '\u00a0' }}</div>
+    <div class="text-5xl pt-3" data-testid="clock-time">{{ time || '\u00a0' }}</div>
+    <div class="text-3xl">{{ date || '\u00a0' }}</div>
 
     <div class="text-xl pt-3">{{ location }}</div>
     <div class="text-xl">{{ city }}, {{ state }}</div>

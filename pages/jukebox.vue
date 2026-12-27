@@ -33,6 +33,8 @@ const runtimeUnavailableKeys = ref(new Set());
 
 const state = ref(createInitialJukeboxState(songList, STARTUP_SETTINGS));
 const clientReady = ref(false);
+const playerRef = ref(null);
+const playNonce = ref(0);
 
 onMounted(() => {
   clientReady.value = true;
@@ -93,6 +95,8 @@ const changeYear = (year) => {
 
 const selectSong = (songIndex) => {
   state.value = applySongSelection(state.value, songIndex);
+  playNonce.value += 1;
+  playerRef.value?.startPlaybackFromGesture?.(state.value.playing?.song);
 };
 
 const handlePlaybackError = () => {
@@ -159,11 +163,13 @@ const handlePlaybackError = () => {
                      :state="STARTUP_SETTINGS.state"/>
 
       <Player
+        ref="playerRef"
         :genre="playing?.genreName || selectedGenre.name"
         :year="playing?.year || selectedYear"
         :song="playingSong"
         :unavailable="playingUnavailable"
         :stub-player="stubPlayer"
+        :play-nonce="playNonce"
         @playback-error="handlePlaybackError"
       />
 

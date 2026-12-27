@@ -1,6 +1,17 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { UNAVAILABLE_SONG_LABEL, isValidYoutubeIdFormat } from '~/utils/youtube';
+import {
+  DEFAULT_VOLUME,
+  PLACEHOLDER_VIDEO_ID,
+  YOUTUBE_PRELOAD_VARS,
+  getPlayerVolume,
+  pausePlayer,
+  playVideoId,
+  resolvePlayerInstance,
+  setPlayerVolume,
+  stopPlayer,
+} from '~/utils/player';
 
 const props = defineProps({
   genre: { type: String, default: '' },
@@ -8,17 +19,28 @@ const props = defineProps({
   song: { type: Object, default: () => ({}) },
   unavailable: { type: Boolean, default: false },
   stubPlayer: { type: Boolean, default: false },
+  playNonce: { type: Number, default: 0 },
 });
 
-const emit = defineEmits(['playback-error']);
+const emit = defineEmits(['playback-error', 'playback-state']);
 
 const isLoaded = ref(false);
 const playerState = ref('idle');
 const video = ref();
+const clientMounted = ref(false);
+const volume = ref(DEFAULT_VOLUME);
+const pendingGesturePlay = ref(false);
+const placeholderVideoId = PLACEHOLDER_VIDEO_ID;
+let kickPlayTimer = null;
 
 const hasSong = computed(() => Boolean(props.song?.title));
 const videoId = computed(() => (typeof props.song?.ytVideoId === 'string' ? props.song.ytVideoId.trim() : ''));
 const canPlay = computed(() => hasSong.value && !props.unavailable && isValidYoutubeIdFormat(videoId.value));
+
+const playerVars = computed(() => ({
+  ...YOUTUBE_PRELOAD_VARS,
+  origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+}));
 
 const statusLabel = computed(() => {
   if (!hasSong.value) {
@@ -30,7 +52,10 @@ const statusLabel = computed(() => {
   if (playerState.value === 'player-error') {
     return 'Could not start this song. Please try again.';
   }
-  if (playerState.value === 'loading' || !isLoaded.value) {
+  if (playerState.value === 'stopped') {
+    return 'Stopped';
+  }
+  if (playerState.value === 'loading' || (!isLoaded.value && !props.stubPlayer && canPlay.value)) {
     return 'Loading song…';
   }
   if (playerState.value === 'playing') {
@@ -58,54 +83,192 @@ const statusKind = computed(() => {
   return playerState.value;
 });
 
+function currentPlayer() {
+  return resolvePlayerInstance(video.value);
+}
+
+function emitPlaybackState() {
+  emit('playback-state', {
+    state: playerState.value,
+    volume: volume.value,
+    playing: playerState.value === 'playing' || playerState.value === 'buffering',
+  });
+}
+
+function setPlayerState(next) {
+  playerState.value = next;
+  emitPlaybackState();
+}
+
 function resetForSong() {
-  isLoaded.value = false;
   if (!hasSong.value) {
-    playerState.value = 'idle';
+    setPlayerState('idle');
     return;
   }
   if (!canPlay.value) {
-    playerState.value = 'error';
+    setPlayerState('error');
+    stopPlayback();
     return;
   }
-  playerState.value = 'loading';
+  setPlayerState('loading');
   if (props.stubPlayer) {
     isLoaded.value = true;
-    playerState.value = 'playing';
+    setPlayerState('playing');
   }
+}
+
+function startPlaybackFromGesture(song = props.song) {
+  const nextId = typeof song?.ytVideoId === 'string' ? song.ytVideoId.trim() : '';
+  if (!song?.title || props.unavailable || !isValidYoutubeIdFormat(nextId)) {
+    pendingGesturePlay.value = false;
+    resetForSong();
+    return false;
+  }
+
+  pendingGesturePlay.value = true;
+  setPlayerState(props.stubPlayer ? 'playing' : 'loading');
+
+  if (props.stubPlayer) {
+    isLoaded.value = true;
+    pendingGesturePlay.value = false;
+    setPlayerState('playing');
+    return true;
+  }
+
+  const player = currentPlayer();
+  if (!player) {
+    return false;
+  }
+
+  const started = playVideoId(player, nextId);
+  setPlayerVolume(player, volume.value);
+  if (started) {
+    pendingGesturePlay.value = false;
+    kickPlay(player);
+  }
+  return started;
+}
+
+function kickPlay(player) {
+  if (kickPlayTimer) {
+    clearInterval(kickPlayTimer);
+  }
+  let attempts = 0;
+  kickPlayTimer = setInterval(() => {
+    attempts += 1;
+    try {
+      player?.playVideo?.();
+    } catch {
+      // Keep trying briefly if the iframe is still settling.
+    }
+    if (attempts >= 8 || playerState.value === 'playing') {
+      clearInterval(kickPlayTimer);
+      kickPlayTimer = null;
+    }
+  }, 250);
+}
+
+function pausePlayback() {
+  if (props.stubPlayer) {
+    if (canPlay.value) {
+      setPlayerState('paused');
+    }
+    return;
+  }
+  pausePlayer(currentPlayer());
+  if (canPlay.value) {
+    setPlayerState('paused');
+  }
+}
+
+function resumePlayback() {
+  if (!canPlay.value) {
+    return;
+  }
+  if (props.stubPlayer) {
+    setPlayerState('playing');
+    return;
+  }
+  const player = currentPlayer();
+  playVideoId(player, videoId.value);
+  setPlayerState('playing');
+}
+
+function togglePlayback() {
+  if (playerState.value === 'playing' || playerState.value === 'buffering') {
+    pausePlayback();
+    return;
+  }
+  resumePlayback();
+}
+
+function stopPlayback() {
+  pendingGesturePlay.value = false;
+  if (props.stubPlayer) {
+    if (hasSong.value && canPlay.value) {
+      setPlayerState('stopped');
+    }
+    return;
+  }
+  stopPlayer(currentPlayer());
+  if (hasSong.value && canPlay.value) {
+    setPlayerState('stopped');
+  }
+}
+
+function changeVolume(delta) {
+  volume.value = setPlayerVolume(currentPlayer(), volume.value + delta);
+  emitPlaybackState();
+  return volume.value;
 }
 
 function stateChange(event) {
   const code = event?.data;
   if (code === 1) {
-    playerState.value = 'playing';
+    setPlayerState('playing');
   } else if (code === 2) {
-    playerState.value = 'paused';
+    setPlayerState('paused');
   } else if (code === 0) {
-    playerState.value = 'ended';
+    setPlayerState('ended');
   } else if (code === 3) {
-    playerState.value = 'buffering';
+    setPlayerState('buffering');
   } else if (code === 5) {
-    playerState.value = 'paused';
+    if (playerState.value !== 'stopped') {
+      setPlayerState('paused');
+    }
   }
 }
 
 function handleReady() {
   isLoaded.value = true;
-  if (playerState.value === 'loading') {
-    playerState.value = 'playing';
+  const player = currentPlayer();
+  volume.value = getPlayerVolume(player, volume.value);
+  setPlayerVolume(player, volume.value);
+
+  if (pendingGesturePlay.value && canPlay.value) {
+    playVideoId(player, videoId.value);
+    pendingGesturePlay.value = false;
+    kickPlay(player);
+    return;
   }
-  try {
-    video.value?.player?.playVideo?.();
-  } catch {
-    // Autoplay can be blocked; resident can still use the large player controls.
+
+  if (!canPlay.value) {
+    pausePlayer(player);
+    try {
+      player?.mute?.();
+    } catch {
+      // Ignore mute failures on a warming player.
+    }
   }
 }
 
 function handleError(event) {
+  if (!canPlay.value) {
+    return;
+  }
   const code = event?.data;
   const videoUnavailable = code === 2 || code === 5 || code === 100 || code === 101 || code === 150;
-  playerState.value = videoUnavailable ? 'error' : 'player-error';
+  setPlayerState(videoUnavailable ? 'error' : 'player-error');
   if (videoUnavailable) {
     emit('playback-error', {
       song: props.song,
@@ -116,16 +279,42 @@ function handleError(event) {
 }
 
 watch(
-  () => [props.song?.ytVideoId, props.song?.title, props.unavailable, props.stubPlayer],
+  () => [props.song?.ytVideoId, props.song?.title, props.unavailable, props.stubPlayer, props.playNonce],
   () => {
     resetForSong();
+    if (canPlay.value && props.playNonce > 0) {
+      startPlaybackFromGesture(props.song);
+    }
   },
-  { immediate: true },
+  { immediate: true, flush: 'sync' },
 );
+
+onMounted(() => {
+  clientMounted.value = true;
+});
+
+onUnmounted(() => {
+  if (kickPlayTimer) {
+    clearInterval(kickPlayTimer);
+    kickPlayTimer = null;
+  }
+});
+
+defineExpose({
+  startPlaybackFromGesture,
+  pausePlayback,
+  resumePlayback,
+  togglePlayback,
+  stopPlayback,
+  changeVolume,
+  playerState,
+  volume,
+  statusLabel,
+});
 </script>
 
 <template>
-  <div class="player" data-testid="player">
+  <div class="player" data-testid="player" :data-player-state="playerState">
     <div
       class="status"
       :class="statusKind"
@@ -145,13 +334,17 @@ watch(
       Playing {{ song.title }}
     </div>
 
-    <div v-else-if="canPlay" class="flex items-center justify-center p-5">
+    <div v-else-if="!stubPlayer" class="video-shell" data-testid="youtube-player-shell">
       <ScriptYouTubePlayer
-        :key="videoId"
+        v-if="clientMounted"
         ref="video"
         trigger="immediate"
-        :video-id="videoId"
-        class="group"
+        :video-id="placeholderVideoId"
+        :player-vars="playerVars"
+        :width="420"
+        :height="236"
+        class="group youtube-player"
+        data-testid="youtube-player"
         @ready="handleReady"
         @state-change="stateChange"
         @error="handleError"
@@ -168,6 +361,13 @@ watch(
           </div>
         </template>
       </ScriptYouTubePlayer>
+      <div
+        v-if="!canPlay"
+        class="player-cover"
+        :data-testid="hasSong ? 'player-unavailable' : 'player-cover'"
+      >
+        {{ hasSong ? UNAVAILABLE_SONG_LABEL : 'Tap a song to play' }}
+      </div>
     </div>
 
     <div v-else-if="hasSong" class="unavailable-panel" data-testid="player-unavailable">
@@ -196,7 +396,7 @@ watch(
     background: #d9f7d9
     color: #0b4d0b
 
-  &.paused, &.ended, &.ready
+  &.paused, &.ended, &.ready, &.stopped
     background: #fff3c4
 
   &.loading, &.buffering
@@ -215,6 +415,29 @@ watch(
   text-align: center
   font-size: 1.3em
   font-weight: bold
+
+.video-shell
+  position: relative
+  margin: 8px 10px
+  min-height: 236px
+  background: #000
+  border: 4px solid #333
+  border-radius: 10px
+  overflow: hidden
+
+.player-cover
+  position: absolute
+  inset: 0
+  display: flex
+  align-items: center
+  justify-content: center
+  text-align: center
+  padding: 16px
+  background: rgba(0, 0, 0, 0.72)
+  color: #fff
+  font-size: 1.5em
+  font-weight: bold
+  z-index: 2
 
 .stub-player, .unavailable-panel
   margin: 10px

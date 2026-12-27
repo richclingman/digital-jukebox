@@ -23,6 +23,6 @@ export default defineConfig({
         command: 'NUXT_PUBLIC_STUB_YOUTUBE_PLAYER=1 NUXT_TELEMETRY_DISABLED=1 npm run generate && npx --yes serve .output/public -l tcp://127.0.0.1:4173',
         url: `${localBaseUrl}/jukebox`,
         reuseExistingServer: !process.env.CI,
-        timeout: 180_000,
+        timeout: 300_000,
       },
 });

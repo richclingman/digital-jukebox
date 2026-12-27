@@ -11,8 +11,18 @@ function jukeboxUrl() {
 }
 
 async function openJukebox(page) {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(String(error)));
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      pageErrors.push(message.text());
+    }
+  });
+  page._jukeboxPageErrors = pageErrors;
+
   await page.goto(jukeboxUrl());
   await expect(page.getByTestId('dementia-clock')).toBeVisible();
+  await expect(page.getByTestId('dementia-clock')).toHaveAttribute('data-clock-ready', 'true');
   await expect(page.getByTestId('song-list')).toBeVisible();
   await expect(page.locator('.jukebox')).toHaveAttribute('data-ready', 'true');
 }
@@ -40,6 +50,18 @@ test.describe('digital jukebox', () => {
     const hour12 = now.getHours() % 12 === 0 ? 12 : now.getHours() % 12;
     await expect(clockTime).toContainText(`${hour12}:`);
     await expect(page.getByTestId('playback-status')).toHaveText('Tap a song to play');
+
+    const hydrationErrors = (page._jukeboxPageErrors || []).filter((text) => /hydration|mismatch/i.test(text));
+    expect(hydrationErrors).toEqual([]);
+  });
+
+  test('starts playback from a single song tap without a second tap on the player', async ({ page }) => {
+    await openJukebox(page);
+    await page.getByTestId('song-button').first().click();
+    await expect(page.getByTestId('playback-status')).toHaveText(/Now playing|Loading song/);
+    await expect(page.getByTestId('player-song-title')).toContainText('I Love');
+    await expect(page.getByTestId('playback-status')).not.toHaveText('Tap a song to play');
+    await expect(page.getByTestId('playback-status')).not.toHaveText('Paused');
   });
 
   test('taps Genre → Decade → Year → Song, including genre-switch and 1951 rank-gap regressions', async ({ page }) => {
